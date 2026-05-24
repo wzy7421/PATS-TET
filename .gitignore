@@ -1,0 +1,15 @@
+*.asv
+*.fig
+*.mat
+*.mex*
+*.p
+*.slxc
+*.zip
+results/
+data/
+*.png
+*.jpg
+*.tif
+*.tiff
+*.pdf
+private_data/
