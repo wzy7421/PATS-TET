@@ -1,26 +1,49 @@
 close all
 clear
 %% 
-addpath('analysis')
-addpath('ecg_utils')
-addpath('emd')
-addpath('filters')
-addpath('format_specific_utils')
-addpath('model_based')
-addpath('pats')
-addpath('pats_tet')
-addpath('swt_denoising')
-addpath('template_subtraction')
+rootDir = fileparts(mfilename('fullpath'));
+if isempty(rootDir)
+    rootDir = pwd;
+end
+
+addpath(fullfile(rootDir, 'analysis'))
+addpath(fullfile(rootDir, 'ecg_utils'))
+addpath(fullfile(rootDir, 'emd'))
+addpath(fullfile(rootDir, 'filters'))
+addpath(fullfile(rootDir, 'format_specific_utils'))
+addpath(fullfile(rootDir, 'model_based'))
+addpath(fullfile(rootDir, 'pats'))
+addpath(fullfile(rootDir, 'pats_tet'))
+addpath(fullfile(rootDir, 'swt_denoising'))
+addpath(fullfile(rootDir, 'template_subtraction'))
 
 fprintf('Load data... \n')
-if isempty(dir('../data/csv/subject1.csv')) || isempty(dir('../data/csv/subject2.csv'))
-    if ~exist('../data/csv', 'dir')
-        mkdir('../data/csv');
+dataDir = fullfile(rootDir, '..', 'data');
+csvDir = fullfile(dataDir, 'csv');
+resultsDir = fullfile(rootDir, '..', 'results');
+subject1Csv = fullfile(csvDir, 'subject1.csv');
+subject2Csv = fullfile(csvDir, 'subject2.csv');
+subject1Zip = fullfile(dataDir, 'subject1.zip');
+subject2Zip = fullfile(dataDir, 'subject2.zip');
+
+if exist(subject1Csv, 'file') ~= 2 || exist(subject2Csv, 'file') ~= 2
+    if exist(subject1Zip, 'file') == 2 && exist(subject2Zip, 'file') == 2
+        if ~exist(csvDir, 'dir')
+            mkdir(csvDir);
+        end
+        unzip(subject1Zip, csvDir)
+        unzip(subject2Zip, csvDir)
+    else
+        fprintf(['\nNo private measurement data were found under ../data.\n' ...
+            'Expected either ../data/csv/subject1.csv and subject2.csv,\n' ...
+            'or ../data/subject1.zip and subject2.zip.\n\n' ...
+            'Running the reproducible synthetic PATS-TET demo instead.\n' ...
+            'Place your private data in ../data/ to run the full baseline comparison.\n\n']);
+        run(fullfile(rootDir, 'examples', 'demo_pats_tet_synthetic.m'));
+        return
     end
-    unzip('../data/subject1.zip','../data/csv')
-    unzip('../data/subject2.zip','../data/csv')
 end
-rawData = load_measured_signals('../data/csv');
+rawData = load_measured_signals(csvDir);
 
 fs = 1024;
 windowEMG = fs/4;
@@ -28,8 +51,8 @@ f0 = 50;
 use_filtfilt = true;
 patsTetOpts = default_pats_tet_options(fs);
 
-if ~exist('../results', 'dir')
-    mkdir('../results');
+if ~exist(resultsDir, 'dir')
+    mkdir(resultsDir);
 end
 
 %% Preprocessing and R-Peak Detection 预处理和R峰检测
@@ -59,7 +82,7 @@ dataWithRPeaksHP20 = filter_signals(dataWithRPeaks, hp20, [1 2], 1);
 %% ECG-Artifact Removal ECG伪影消除
 % Template Subtraction (TS)
 fprintf('\n Template Subtraction (TS)... \n')
-name = fullfile('../results', 'dataTS.mat');
+name = fullfile(resultsDir, 'dataTS.mat');
 if isempty(dir(name))
     dataTS = filter_signals(dataWithRPeaksHP20, ...
         @template_subtraction, [1 2], 1);
@@ -70,7 +93,7 @@ end
 
 % Adaptive Template Subtraction (ATS)
 fprintf('\n Adaptive Template Subtraction (ATS)... \n')
-name = fullfile('../results', 'dataATS.mat');
+name = fullfile(resultsDir, 'dataATS.mat');
 if isempty(dir(name))
     dataATS = filter_signals(dataWithRPeaksHP20, ...
         @adaptive_template_subtraction, [1 2], 1);
@@ -81,7 +104,7 @@ end
 %% 
 % High-pass filter with 200 Hz cutoff frequency (HP200)
 fprintf('\n 200 Hz high-pass filter (HP200)... \n')
-name = fullfile('../results', 'dataHP200.mat');
+name = fullfile(resultsDir, 'dataHP200.mat');
 if isempty(dir(name))
     dataHP200 = ...
 		filter_signals(dataWithRPeaks, ...
@@ -92,7 +115,7 @@ else
 end
 
 % Adaptive Template Subtraction and subsequent high-pass filtering (ATS + HP200)
-name = fullfile('../results', 'dataATS_HP200Last.mat');
+name = fullfile(resultsDir, 'dataATS_HP200Last.mat');
 if isempty(dir(name))
     dataATS_HP200Last = filter_signals(dataATS, ...
         @(signal) butter_filt_stabilized(signal, 200, fs, 'high', use_filtfilt, 3), [1 2]);
@@ -104,7 +127,7 @@ end
 
 % Stationary Wavelet Transform (SWT)
 fprintf('\n Wavelet Transform (SWT)... \n')
-name = fullfile('../results', 'dataSWT.mat');
+name = fullfile(resultsDir, 'dataSWT.mat');
 if isempty(dir(name))
     swt = @(signal, rPeaks) ...
 		swtden(signal, rPeaks, 'h', 3, 'db2', 4.5);
@@ -116,7 +139,7 @@ end
 %% 
 % Second order Extended Kalman Smoother (EKS2)
 fprintf('\n Extended Kalman Smoother (EKS2)... \n')
-name = fullfile('../results', 'dataEKS2.mat');
+name = fullfile(resultsDir, 'dataEKS2.mat');
 if isempty(dir(name))
     ekf2 = @(signal, rpeaks) kalman_filter_2(signal, rpeaks);
     [~, dataEKS2] = ...
@@ -128,7 +151,7 @@ end
 
 % 25th order Extended Kalman Smoother (EKS25)
 fprintf('\n Extended Kalman Smoother (EKS25)... \n')
-name = fullfile('../results', 'dataEKS25.mat');
+name = fullfile(resultsDir, 'dataEKS25.mat');
 if isempty(dir(name))
     ekf25 = @(signal, rpeaks) kalman_filter_25(signal, rpeaks);
     [~, dataEKS25] = ...
@@ -140,7 +163,7 @@ end
 
 % Empirical Mode Decomposition (EMD)
 fprintf('\n Empirical Mode Decomposition (EMD)... \n')
-name = fullfile('../results', 'dataEMD.mat');
+name = fullfile(resultsDir, 'dataEMD.mat');
 if isempty(dir(name))
     emd = @(signal) EMD(signal, 60, 1);
     dataEMD = filter_signals(dataWithRPeaksHP20, emd, [1 2], 0);
@@ -151,7 +174,7 @@ end
 
 % Probabilistic Adaptive Template Subtraction (PATS)
 fprintf('\n Probabilistic Adaptive Template Subtraction (PATS)... \n')
-name = fullfile('../results', 'dataPATS.mat');
+name = fullfile(resultsDir, 'dataPATS.mat');
 if isempty(dir(name))
     pats = @(signal, rpeaks) PATS(signal, rpeaks, 0);
     [~, dataPATS] = ...
@@ -163,7 +186,7 @@ end
 
 % Probabilistic Adaptive Template Subtraction + Transient Extraction Transform (PATS-TET)
 fprintf('\n PATS-TET reconstruction... \n')
-name = fullfile('../results', 'dataPATS_TET.mat');
+name = fullfile(resultsDir, 'dataPATS_TET.mat');
 if isempty(dir(name))
     patsTet = @(signal, rpeaks) pats_tet_filter_signal(signal, rpeaks, fs, ...
         'bandpassHz', patsTetOpts.bandpassHz, ...
@@ -176,10 +199,10 @@ end
 
 
 %% Results
-plot_results(dataWithRPeaks, [], '../results/raw_data')
+plot_results(dataWithRPeaks, [], fullfile(resultsDir, 'raw_data'))
 
 fprintf('\n Plot results... \n')
-plot_results(dataWithRPeaks, [], '../results/denoised_data', ...
+plot_results(dataWithRPeaks, [], fullfile(resultsDir, 'denoised_data'), ...
     'TS', dataTS, ...
     'ATS', dataATS, ...
     'HP200', dataHP200, ...
@@ -194,7 +217,7 @@ plot_results(dataWithRPeaks, [], '../results/denoised_data', ...
 
 %% Analysis
 fprintf('\n Evaluate results...\n')
-plot_pm_snr_improvement(dataWithRPeaksHP20, '../results/pm_snr', ...
+plot_pm_snr_improvement(dataWithRPeaksHP20, fullfile(resultsDir, 'pm_snr'), ...
     dataTS, 'TS', ...
     dataATS, 'ATS', ...
     dataHP200, 'HP200', ...
@@ -206,7 +229,7 @@ plot_pm_snr_improvement(dataWithRPeaksHP20, '../results/pm_snr', ...
 	dataPATS, 'PATS', ...
     dataPATS_TET, 'PATS-TET');
 
-plot_frequency_spectrum(1024, '../results/spectrum', ...
+plot_frequency_spectrum(fs, fullfile(resultsDir, 'spectrum'), ...
     dataWithRPeaks, 'raw', ...
     dataTS, 'TS', ...
     dataATS, 'ATS', ...

@@ -63,9 +63,24 @@ The legacy end-to-end comparison script is still:
 ecg_removal
 ```
 
-It expects the original private data layout under `../data/` and writes output
-to `../results/`. PATS-TET is now included in the plotted and quantitative
-comparisons.
+If the original private data are available, place them as either:
+
+```text
+../data/csv/subject1.csv
+../data/csv/subject2.csv
+```
+
+or:
+
+```text
+../data/subject1.zip
+../data/subject2.zip
+```
+
+The script writes output to `../results/`, and PATS-TET is included in the
+plotted and quantitative comparisons. If these private files are not present,
+`ecg_removal` automatically runs the reproducible synthetic PATS-TET demo
+instead of failing at the data-loading step.
 
 ## Important Reproducibility Notes
 

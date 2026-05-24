@@ -4,12 +4,14 @@
 % clean EMG-like signal, adds ECG-like cardiac artifacts, runs PATS-TET, and
 % reports DeltaSNR and DeltaPM.
 
-clear; close all; clc;
+close all;
 
-rootDir = fileparts(fileparts(mfilename('fullpath')));
-addpath(fullfile(rootDir, 'analysis'));
-addpath(fullfile(rootDir, 'filters'));
-addpath(fullfile(rootDir, 'pats_tet'));
+if exist('pats_tet_filter_signal', 'file') ~= 2
+    rootDir = fileparts(fileparts(mfilename('fullpath')));
+    addpath(fullfile(rootDir, 'analysis'));
+    addpath(fullfile(rootDir, 'filters'));
+    addpath(fullfile(rootDir, 'pats_tet'));
+end
 
 fs = 1024;
 durationSeconds = 20;
